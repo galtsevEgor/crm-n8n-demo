@@ -1,0 +1,370 @@
+{
+  "id": "EgorCrmDemoFlow1",
+  "name": "Заявки сайта и Telegram → учебная CRM",
+  "active": false,
+  "nodes": [
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b0",
+      "name": "Входящая заявка",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "crm-demo",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "51a5af3d-a571-44ec-b3cb-3ea05fc41a3e"
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b1",
+      "name": "Подготовить контакт",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        60
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "phone",
+              "name": "phone",
+              "value": "={{ String($json.body.phone || '').replace(/\\D/g, '') }}",
+              "type": "string"
+            },
+            {
+              "id": "name",
+              "name": "name",
+              "value": "={{ $json.body.name }}",
+              "type": "string"
+            },
+            {
+              "id": "service",
+              "name": "service",
+              "value": "={{ $json.body.service }}",
+              "type": "string"
+            },
+            {
+              "id": "channel",
+              "name": "channel",
+              "value": "={{ $json.body.channel || 'site' }}",
+              "type": "string"
+            },
+            {
+              "id": "source",
+              "name": "source",
+              "value": "={{ $json.body.source }}",
+              "type": "string"
+            },
+            {
+              "id": "utm",
+              "name": "utm",
+              "value": "={{ $json.body.utm }}",
+              "type": "string"
+            },
+            {
+              "id": "entry",
+              "name": "entry",
+              "value": "={{ $json.body.entry || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "submissionId",
+              "name": "submissionId",
+              "value": "={{ $json.body.submissionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b2",
+      "name": "Найти или создать контакт",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        60
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://app:8792/contacts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { phone: $json.phone, name: $json.name, submissionId: $json.submissionId } }}",
+        "options": {
+          "timeout": 3500,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b3",
+      "name": "CRM доступна?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        60
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "contact-found",
+              "leftValue": "={{ !!$json.contactId }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b5",
+      "name": "Вернуть в очередь",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        910,
+        180
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "queued",
+              "type": "string"
+            },
+            {
+              "id": "reason",
+              "name": "reason",
+              "value": "={{ $json.reason || 'offline' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b4",
+      "name": "Создать сделку по ID заявки",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        910,
+        -40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://app:8792/deals",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { ...$('Подготовить контакт').first().json, contactId: $json.contactId } }}",
+        "options": {
+          "timeout": 3500,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b6",
+      "name": "Новая сделка?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1150,
+        -40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "deal-created",
+              "leftValue": "={{ $json.created === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b7",
+      "name": "Уведомить в Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1390,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://app:8792/telegram",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { ...$('Подготовить контакт').first().json, contactId: $('Найти или создать контакт').first().json.contactId, dealId: $json.dealId } }}",
+        "options": {
+          "timeout": 3500,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b8",
+      "name": "Без повторного алерта",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1390,
+        60
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "notified",
+              "name": "notified",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Входящая заявка": {
+      "main": [
+        [
+          {
+            "node": "Подготовить контакт",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Подготовить контакт": {
+      "main": [
+        [
+          {
+            "node": "Найти или создать контакт",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Найти или создать контакт": {
+      "main": [
+        [
+          {
+            "node": "CRM доступна?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM доступна?": {
+      "main": [
+        [
+          {
+            "node": "Создать сделку по ID заявки",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Вернуть в очередь",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Создать сделку по ID заявки": {
+      "main": [
+        [
+          {
+            "node": "Новая сделка?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Новая сделка?": {
+      "main": [
+        [
+          {
+            "node": "Уведомить в Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Без повторного алерта",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

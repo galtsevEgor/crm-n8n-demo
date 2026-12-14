@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Маршрут заявки · Демо CRM и n8n</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M5 9h17a9 9 0 0 1 0 18H10m5-6-6 6 6 6"/><circle cx="6" cy="9" r="4"/></svg>Маршрут заявки</div>
+    <span class="caption">Локальное демо · Вымышленные данные</span>
+    <button id="reset" class="link" disabled>Сбросить демо</button>
+  </div></header>
+  <main class="wrap">
+    <section class="board">
+      <div class="head"><h1>Из формы в CRM</h1>
+        <button id="power" role="switch" aria-checked="true" aria-label="Доступность CRM" disabled><i></i><span>CRM включена</span></button>
+      </div>
+      <div class="route">
+        <div><svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="4"/><path d="M4 11h24M10 17h12m-12 5h7"/></svg><div><b>Вход</b><span id="received">Заявок · 0</span></div></div>
+        <em></em>
+        <div><svg viewBox="0 0 32 32"><circle cx="5" cy="16" r="3"/><circle cx="16" cy="8" r="3"/><circle cx="27" cy="8" r="3"/><circle cx="16" cy="24" r="3"/><path d="M8 16c4 0 2-8 5-8m6 0h5M8 16c4 0 2 8 5 8"/></svg><div><b>n8n</b><span id="pending">В очереди · 0</span></div></div>
+        <em></em>
+        <div><svg viewBox="0 0 32 32"><ellipse cx="16" cy="7" rx="11" ry="4"/><path d="M5 7v17a11 4 0 0 0 22 0V7M5 15a11 4 0 0 0 22 0"/></svg><div><b>Учебная CRM</b><span id="saved">Сделок · 0</span></div></div>
+        <em></em>
+        <div><svg viewBox="0 0 32 32"><path d="M27 5 4 14.5l8.5 3L23 9l-8.5 10.5L23 26z"/></svg><div><b>Telegram</b><span id="alerts">Алертов · 0</span></div></div>
+      </div>
+      <p id="feedback" role="status">Загружаем данные…</p>
+    </section>
+    <div class="workspace">
+      <form id="lead">
+        <h2>Новая заявка</h2>
+        <div class="segmented" role="group" aria-label="Канал заявки">
+          <button type="button" data-channel="site" aria-pressed="true">Форма сайта</button>
+          <button type="button" data-channel="telegram" aria-pressed="false">Telegram-бот</button>
+        </div>
+        <div class="field"><div class="label-row"><label for="person">Контакт</label><button id="cyclePhone" type="button" class="inline-btn">Формат номера ↻</button></div><select id="person" required></select></div>
+        <label>Услуга<select id="service" required></select></label>
+        <label><span id="sourceLabel">Источник и страница</span><select id="source" required></select></label>
+        <button id="submit" class="primary" disabled>Отправить заявку</button>
+        <button id="replay" type="button" disabled>Повторить последнюю доставку</button>
+      </form>
+      <section class="records">
+        <nav aria-label="Данные стенда">
+          <button data-view="deals" aria-pressed="true">Сделки</button>
+          <button data-view="submissions" aria-pressed="false">Заявки</button>
+          <button data-view="notifications" aria-pressed="false">Telegram</button>
+          <button data-view="events" aria-pressed="false">Журнал</button>
+        </nav>
+        <div id="result"></div>
+      </section>
+    </div>
+    <details><summary>Как проверить дедупликацию, склейку контактов и сверку</summary>
+      <ol>
+        <li>Отправьте заявку и нажмите «Повторить последнюю доставку». Номер сделки останется прежним, а во вкладке «Telegram» не появится второй алерт.</li>
+        <li>Переключите канал на «Telegram-бот» (формат номера изменится на 1-202-…) для того же человека с другой услугой. Контакт склеится по нормализованному номеру, создастся вторая сделка.</li>
+        <li>Выключите CRM, перейдите во вкладку «Заявки» и поставьте «Автоповтор на паузе». Отправьте 1–2 заявки, затем включите CRM — заявки останутся без сделки, пока вы не нажмёте «Дослать пропавшие».</li>
+        <li>Нажмите «Дослать пропавшие» (или «Сверить») — n8n дошлёт только отсутствующие в CRM заявки, а счётчик расхождений обнулится.</li>
+      </ol>
+    </details>
+  </main>
+</body>
+</html>

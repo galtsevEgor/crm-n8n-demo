@@ -1,0 +1,54 @@
+name: egor-crm-demo
+services:
+  n8n:
+    image: n8nio/n8n@sha256:3bd82dce51a9d8aa3894e01e885ddfd3bd5684f84b9bb7c5e8eaef052c4a1a88
+    environment:
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_COMMUNITY_PACKAGES_ENABLED: "false"
+      N8N_LOG_LEVEL: warn
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: none
+      GENERIC_TIMEZONE: Europe/Chisinau
+    volumes:
+      - ./workflow.json:/workflow.json:ro
+    tmpfs:
+      - /home/node/.n8n:uid=1000,gid=1000,mode=0700
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        n8n import:workflow --input=/workflow.json
+        n8n publish:workflow --id=EgorCrmDemoFlow1
+        exec n8n start
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 25
+    networks: [demo]
+  app:
+    image: node@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
+    depends_on:
+      n8n:
+        condition: service_healthy
+    init: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8791/api/state').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command: ["node","/server.mjs"]
+    ports: ["127.0.0.1:8791:8791"]
+    volumes:
+      - ./public:/demo:ro
+      - ./server.mjs:/server.mjs:ro
+      - data:/data
+    networks: [demo, ui]
+networks:
+  ui: {}
+  demo:
+    internal: true
+volumes:
+  data:
