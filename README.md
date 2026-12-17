@@ -4,6 +4,8 @@
 
 **Локальный демонстрационный стенд приёма заявок в CRM без дублей и потерь на настоящем n8n, Node.js, SQLite и Docker Compose**
 
+[![CI](https://github.com/galtsevEgor/crm-n8n-demo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/galtsevEgor/crm-n8n-demo/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-194C3F?style=flat-square)](LICENSE)
 ![n8n](https://img.shields.io/badge/n8n-Workflow%20(9%20nodes)-194C3F?style=flat-square)
 ![Node.js 22](https://img.shields.io/badge/Node.js-22%20(node:sqlite)-181715?style=flat-square&logo=nodedotjs&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-Outbox%20%26%20CRM-181715?style=flat-square&logo=sqlite&logoColor=white)
@@ -74,6 +76,7 @@
 | `compose.yaml` | Два сервиса (`n8n` + `app`), том `data` и внутренняя сеть `demo` (`internal: true`) |
 | `public/` | Статический интерфейс (`index.html`, `app.js`, `style.css`, `icon.svg`) без внешних сборщиков |
 | `check.mjs` | Сквозная 7-шаговая автопроверка через живой контейнер `n8n` |
+| `validate.mjs` | Статическая проверка `workflow.json` (9 узлов и связей) и обязательных файлов |
 | `start-demo.cmd`, `stop-demo.cmd` | Быстрый запуск и остановка стенда на Windows |
 | `assets/` | Скриншоты работы стенда и схема графа `n8n` |
 

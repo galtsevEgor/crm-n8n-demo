@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check
+        run: node --check server.mjs && node --check check.mjs && node --check validate.mjs && node --check public/app.js
+      - name: Validate workflow and project files
+        run: node validate.mjs
+      - name: Validate Docker Compose manifest
+        run: docker compose config -q
+
+  e2e:
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Start n8n and CRM demo stack
+        run: docker compose up -d --wait --wait-timeout 240
+      - name: Run 7-step E2E suite
+        run: node check.mjs --reset-demo
+      - name: Collect container diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --tail 60
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v
