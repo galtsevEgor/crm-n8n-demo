@@ -17,7 +17,10 @@
   <main class="wrap">
     <section class="board">
       <div class="head"><h1>Из формы в CRM</h1>
-        <button id="power" role="switch" aria-checked="true" aria-label="Доступность CRM" disabled><i></i><span>CRM включена</span></button>
+        <div class="toggles">
+          <button id="power" class="switch" role="switch" aria-checked="true" aria-label="Доступность CRM" disabled><i></i><span>CRM включена</span></button>
+          <button id="tgPower" class="switch" role="switch" aria-checked="true" aria-label="Доступность Telegram" disabled><i></i><span>Telegram включён</span></button>
+        </div>
       </div>
       <div class="route">
         <div><svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="4"/><path d="M4 11h24M10 17h12m-12 5h7"/></svg><div><b>Вход</b><span id="received">Заявок · 0</span></div></div>
@@ -53,12 +56,13 @@
         <div id="result"></div>
       </section>
     </div>
-    <details><summary>Как проверить дедупликацию, склейку контактов и сверку</summary>
+    <details><summary>Как проверить дедупликацию, частичный сбой Telegram и сверку</summary>
       <ol>
         <li>Отправьте заявку и нажмите «Повторить последнюю доставку». Номер сделки останется прежним, а во вкладке «Telegram» не появится второй алерт.</li>
         <li>Переключите канал на «Telegram-бот» (формат номера изменится на 1-202-…) для того же человека с другой услугой. Контакт склеится по нормализованному номеру, создастся вторая сделка.</li>
-        <li>Выключите CRM, перейдите во вкладку «Заявки» и поставьте «Автоповтор на паузе». Отправьте 1–2 заявки, затем включите CRM — заявки останутся без сделки, пока вы не нажмёте «Дослать пропавшие».</li>
-        <li>Нажмите «Дослать пропавшие» (или «Сверить») — n8n дошлёт только отсутствующие в CRM заявки, а счётчик расхождений обнулится.</li>
+        <li>Выключите «Telegram» (оставьте CRM включённой) и отправьте заявку. Сделка сохранится в CRM, а заявка получит статус частичной доставки с очередью алерта в SQLite.</li>
+        <li>Включите «Telegram» (можно даже при выключенной CRM) и нажмите «Повторить алерт» или дождитесь автоповтора — n8n дошлёт только уведомление по ключу идемпотентности без дубля сделки.</li>
+        <li>Поставьте «Автоповтор на паузе», выключите CRM и отправьте заявку, затем включите сервисы и нажмите «Дослать пропавшие» — сверка закроет расхождения и по CRM, и по Telegram.</li>
       </ol>
     </details>
   </main>

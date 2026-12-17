@@ -18,9 +18,11 @@ jobs:
         with:
           node-version: '22'
       - name: Syntax check
-        run: node --check server.mjs && node --check check.mjs && node --check validate.mjs && node --check public/app.js
+        run: node --check server.mjs && node --check check.mjs && node --check validate.mjs && node --check test-reliability.mjs && node --check public/app.js
       - name: Validate workflow and project files
         run: node validate.mjs
+      - name: Run reliability and restart recovery suite
+        run: node test-reliability.mjs
       - name: Validate Docker Compose manifest
         run: docker compose config -q
 
@@ -35,8 +37,47 @@ jobs:
           node-version: '22'
       - name: Start n8n and CRM demo stack
         run: docker compose up -d --wait --wait-timeout 240
-      - name: Run 7-step E2E suite
+      - name: Run 8-step E2E suite (incl. partial failure and independent retry)
         run: node check.mjs --reset-demo
+      - name: Verify partial-failure persistence and idempotency across app restart
+        run: |
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { execSync } from "node:child_process";
+            const base = "http://127.0.0.1:8791";
+            const post = async (p, b) => (await fetch(base + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json();
+            const get = async (p) => (await fetch(base + p)).json();
+            await post("/api/reset", {});
+            await post("/api/autoretry", { enabled: false });
+            await post("/api/telegram", { online: false });
+            const created = await post("/api/submit", { person: 0, service: 0, source: 0, channel: "site", phoneFormat: 0 });
+            const id = created.submissions[0].id;
+            assert.equal(created.deals.length, 1);
+            assert.equal(created.notifications.length, 0);
+            assert.equal(created.submissions[0].status, "partial");
+
+            execSync("docker compose restart app", { stdio: "inherit" });
+            for (let i = 0; i < 40; i++) {
+              try { if ((await fetch(base + "/api/state")).ok) break; } catch {}
+              await new Promise((r) => setTimeout(r, 500));
+            }
+            const persisted = await get("/api/state");
+            assert.equal(persisted.submissions[0].status, "partial");
+            assert.deepEqual(persisted.reconciliation.missingNotificationIds, [id]);
+
+            await post("/api/crm", { online: false });
+            await post("/api/telegram", { online: true });
+            const retried = await post("/api/retry-alert", { id });
+            assert.equal(retried.deals.length, 1);
+            assert.equal(retried.notifications.length, 1);
+            assert.equal(retried.submissions[0].status, "sent");
+
+            const deduped = await post("/api/retry-alert", { id });
+            assert.equal(deduped.deals.length, 1);
+            assert.equal(deduped.notifications.length, 1);
+            await post("/api/reset", {});
+            console.log("Container restart persistence & idempotency verified.");
+          '
       - name: Collect container diagnostics on failure
         if: failure()
         run: |

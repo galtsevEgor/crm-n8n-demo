@@ -22,7 +22,7 @@
     },
     {
       "id": "bf17426b-8411-41e3-8407-7a321a1f67b1",
-      "name": "Подготовить контакт",
+      "name": "Подготовить данные",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
@@ -33,6 +33,12 @@
         "assignments": {
           "assignments": [
             {
+              "id": "mode",
+              "name": "mode",
+              "value": "={{ $json.body.mode || 'full' }}",
+              "type": "string"
+            },
+            {
               "id": "phone",
               "name": "phone",
               "value": "={{ String($json.body.phone || '').replace(/\\D/g, '') }}",
@@ -41,13 +47,13 @@
             {
               "id": "name",
               "name": "name",
-              "value": "={{ $json.body.name }}",
+              "value": "={{ $json.body.name || '' }}",
               "type": "string"
             },
             {
               "id": "service",
               "name": "service",
-              "value": "={{ $json.body.service }}",
+              "value": "={{ $json.body.service || '' }}",
               "type": "string"
             },
             {
@@ -59,13 +65,13 @@
             {
               "id": "source",
               "name": "source",
-              "value": "={{ $json.body.source }}",
+              "value": "={{ $json.body.source || '' }}",
               "type": "string"
             },
             {
               "id": "utm",
               "name": "utm",
-              "value": "={{ $json.body.utm }}",
+              "value": "={{ $json.body.utm || '' }}",
               "type": "string"
             },
             {
@@ -77,10 +83,61 @@
             {
               "id": "submissionId",
               "name": "submissionId",
-              "value": "={{ $json.body.submissionId }}",
+              "value": "={{ String($json.body.submissionId || '') }}",
+              "type": "string"
+            },
+            {
+              "id": "dealId",
+              "name": "dealId",
+              "value": "={{ Number($json.body.dealId || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "contactId",
+              "name": "contactId",
+              "value": "={{ Number($json.body.contactId || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "idempotencyKey",
+              "name": "idempotencyKey",
+              "value": "={{ $json.body.idempotencyKey || ('tg:' + String($json.body.submissionId || '')) }}",
               "type": "string"
             }
           ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b9",
+      "name": "Только алерт Telegram?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        60
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "telegram-only-mode",
+              "leftValue": "={{ $json.mode === 'telegram' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
         },
         "options": {}
       }
@@ -91,8 +148,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        440,
-        60
+        680,
+        140
       ],
       "parameters": {
         "method": "POST",
@@ -116,8 +173,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        660,
-        60
+        900,
+        140
       ],
       "parameters": {
         "conditions": {
@@ -149,8 +206,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        910,
-        180
+        1380,
+        260
       ],
       "parameters": {
         "assignments": {
@@ -178,15 +235,15 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        910,
-        -40
+        1140,
+        60
       ],
       "parameters": {
         "method": "POST",
         "url": "http://app:8792/deals",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { ...$('Подготовить контакт').first().json, contactId: $json.contactId } }}",
+        "jsonBody": "={{ { phone: $('Подготовить данные').first().json.phone, name: $('Подготовить данные').first().json.name, service: $('Подготовить данные').first().json.service, channel: $('Подготовить данные').first().json.channel, source: $('Подготовить данные').first().json.source, utm: $('Подготовить данные').first().json.utm, entry: $('Подготовить данные').first().json.entry, submissionId: $('Подготовить данные').first().json.submissionId, idempotencyKey: $('Подготовить данные').first().json.idempotencyKey, contactId: $json.contactId } }}",
         "options": {
           "timeout": 3500,
           "response": {
@@ -198,13 +255,13 @@
       }
     },
     {
-      "id": "bf17426b-8411-41e3-8407-7a321a1f67b6",
-      "name": "Новая сделка?",
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67ba",
+      "name": "Сделка готова?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1150,
-        -40
+        1380,
+        60
       ],
       "parameters": {
         "conditions": {
@@ -215,8 +272,41 @@
           },
           "conditions": [
             {
-              "id": "deal-created",
-              "leftValue": "={{ $json.created === true }}",
+              "id": "deal-ready",
+              "leftValue": "={{ !!$json.dealId }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67b6",
+      "name": "Нужен алерт в Telegram?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1620,
+        60
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "needs-alert",
+              "leftValue": "={{ $json.created === true || $json.needsNotification === true }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -236,15 +326,15 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1390,
-        -100
+        1880,
+        -80
       ],
       "parameters": {
         "method": "POST",
         "url": "http://app:8792/telegram",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { ...$('Подготовить контакт').first().json, contactId: $('Найти или создать контакт').first().json.contactId, dealId: $json.dealId } }}",
+        "jsonBody": "={{ { submissionId: $json.submissionId, dealId: $json.dealId, contactId: $json.contactId, idempotencyKey: $json.idempotencyKey } }}",
         "options": {
           "timeout": 3500,
           "response": {
@@ -261,8 +351,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1390,
-        60
+        1880,
+        140
       ],
       "parameters": {
         "assignments": {
@@ -272,6 +362,111 @@
               "name": "notified",
               "value": false,
               "type": "boolean"
+            },
+            {
+              "id": "alreadyNotified",
+              "name": "alreadyNotified",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "alertStatus",
+              "name": "alertStatus",
+              "value": "sent",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67bb",
+      "name": "Алерт доставлен?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2120,
+        -80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "alert-sent",
+              "leftValue": "={{ !!$json.notificationId }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67bc",
+      "name": "Алерт подтверждён",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2360,
+        -160
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "alertStatus",
+              "name": "alertStatus",
+              "value": "sent",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "bf17426b-8411-41e3-8407-7a321a1f67bd",
+      "name": "Алерт в очередь",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2360,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "alertStatus",
+              "name": "alertStatus",
+              "value": "queued",
+              "type": "string"
+            },
+            {
+              "id": "notified",
+              "name": "notified",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "reason",
+              "name": "reason",
+              "value": "={{ $json.reason || 'telegram_offline' }}",
+              "type": "string"
             }
           ]
         },
@@ -285,15 +480,33 @@
       "main": [
         [
           {
-            "node": "Подготовить контакт",
+            "node": "Подготовить данные",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Подготовить контакт": {
+    "Подготовить данные": {
       "main": [
+        [
+          {
+            "node": "Только алерт Telegram?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Только алерт Telegram?": {
+      "main": [
+        [
+          {
+            "node": "Уведомить в Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Найти или создать контакт",
@@ -336,14 +549,32 @@
       "main": [
         [
           {
-            "node": "Новая сделка?",
+            "node": "Сделка готова?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Новая сделка?": {
+    "Сделка готова?": {
+      "main": [
+        [
+          {
+            "node": "Нужен алерт в Telegram?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Вернуть в очередь",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Нужен алерт в Telegram?": {
       "main": [
         [
           {
@@ -355,6 +586,35 @@
         [
           {
             "node": "Без повторного алерта",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Уведомить в Telegram": {
+      "main": [
+        [
+          {
+            "node": "Алерт доставлен?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Алерт доставлен?": {
+      "main": [
+        [
+          {
+            "node": "Алерт подтверждён",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Алерт в очередь",
             "type": "main",
             "index": 0
           }
