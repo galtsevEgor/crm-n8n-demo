@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { auditDelivery } from './public/audit.js';
 import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 
@@ -221,6 +222,15 @@ async function main() {
   try {
     await waitForServer(origin);
 
+    const home = await fetch(origin);
+    assert.match(await home.text(), /href="\/showcase\.html"/);
+    for (const ext of ['html', 'js', 'css']) {
+      const resource = await fetch(origin + '/showcase.' + ext);
+      assert.equal(resource.status, 200);
+      assert.equal(resource.headers.get('content-security-policy'), home.headers.get('content-security-policy'));
+      assert.ok((await resource.text()).length > 0);
+    }
+
     // 1) Run full 8-step E2E suite (check.mjs) against real server.mjs + workflow.json graph
     const e2e = await runScriptAsync(join(ROOT_DIR, 'check.mjs'), ['--reset-demo'], {
       ...process.env,
@@ -253,6 +263,7 @@ async function main() {
     assert.equal(afterRestart.submissions[0].status, 'partial', 'Partial status must persist across restart');
     assert.equal(afterRestart.submissions[0].alertStatus, 'queued', 'Queued alert status must persist across restart');
     assert.deepEqual(afterRestart.reconciliation.missingNotificationIds, [subId]);
+    assert.deepEqual(auditDelivery(afterRestart).exceptions.map(r => [r.id, r.retry]), [[subId, 'retry-alert']]);
 
     // Turn CRM OFF and Telegram ON, re-enable autoRetry -> alert must recover independently without touching CRM
     harness.resetCounts();
@@ -264,6 +275,7 @@ async function main() {
       const s = await api(origin, '/api/state');
       return s.submissions[0].status === 'sent' && s.submissions[0].alertStatus === 'sent' ? s : null;
     });
+    assert.deepEqual(auditDelivery(recovered).exceptions, []);
     assert.equal(recovered.deals.length, 1, 'Recovery must not duplicate deal');
     assert.equal(recovered.notifications.length, 1, 'Alert must be delivered exactly once after restart');
     assert.equal(harness.counts().crmCalls, 0, 'Independent alert auto-retry must not invoke CRM workflow path');
@@ -331,6 +343,9 @@ async function main() {
     assert.equal(htmlRes.status, 200);
     const htmlText = await htmlRes.text();
     assert.ok(htmlText.includes('id="tgPower"'), 'UI must expose Telegram availability toggle');
+    const routeJs = await fetch(`${origin}/route.js`);
+    assert.equal(routeJs.status, 200);
+    assert.match(await routeJs.text(), /deliveryScene/);
     const jsRes = await fetch(`${origin}/app.js`);
     assert.equal(jsRes.status, 200);
     assert.ok((await jsRes.text()).includes('retry-alert'), 'UI script must support independent alert retry');
@@ -405,7 +420,23 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+// Reuse the real workflow harness for optional browser checks, without touching the demo database.
+export async function withTestServer(check) {
+  const uiPort = await getFreePort();
+  const internalPort = await getFreePort();
+  const origin = 'http://127.0.0.1:' + uiPort;
+  const harness = await startWorkflowHarness('http://127.0.0.1:' + internalPort);
+  const app = startAppServer({dbPath: ':memory:', uiPort, internalPort, webhookUrl: harness.url});
+  try {
+    await waitForServer(origin);
+    await check(origin);
+  } finally {
+    await app.stop();
+    await harness.close();
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((error) => {
   console.error(`Reliability suite failed: ${error.stack || error.message}`);
   process.exitCode = 1;
 });

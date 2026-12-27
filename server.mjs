@@ -481,6 +481,11 @@ const internalServer = createServer(async (req, res) => {
 
 const files = {
   '/': ['index.html', 'text/html'],
+  '/showcase.html': ['showcase.html', 'text/html'],
+  '/showcase.css': ['showcase.css', 'text/css'],
+  '/showcase.js': ['showcase.js', 'text/javascript'],
+  '/audit.js': ['audit.js', 'text/javascript'],
+  '/route.js': ['route.js', 'text/javascript'],
   '/app.js': ['app.js', 'text/javascript'],
   '/style.css': ['style.css', 'text/css'],
   '/icon.svg': ['icon.svg', 'image/svg+xml']

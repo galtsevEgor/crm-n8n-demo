@@ -6,12 +6,15 @@
   <title>Маршрут заявки · Демо CRM и n8n</title>
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/audit.js"></script>
+  <script defer src="/route.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
   <header><div class="wrap bar">
     <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M5 9h17a9 9 0 0 1 0 18H10m5-6-6 6 6 6"/><circle cx="6" cy="9" r="4"/></svg>Маршрут заявки</div>
     <span class="caption">Локальное демо · Вымышленные данные</span>
+    <a class="link" href="/showcase.html" target="_blank" rel="noopener">Путь заявки в 3D ↗</a>
     <button id="reset" class="link" disabled>Сбросить демо</button>
   </div></header>
   <main class="wrap">
@@ -22,6 +25,12 @@
           <button id="tgPower" class="switch" role="switch" aria-checked="true" aria-label="Доступность Telegram" disabled><i></i><span>Telegram включён</span></button>
         </div>
       </div>
+      <div class="route-tools">
+        <select id="track" disabled aria-label="Отслеживать заявку"></select>
+        <span id="route-info" role="status"></span>
+        <button id="motion" type="button">Пауза</button>
+      </div>
+      <canvas id="route-canvas" width="1520" height="456" aria-hidden="true"></canvas>
       <div class="route">
         <div><svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="4"/><path d="M4 11h24M10 17h12m-12 5h7"/></svg><div><b>Вход</b><span id="received">Заявок · 0</span></div></div>
         <em></em>
@@ -51,6 +60,7 @@
           <button data-view="deals" aria-pressed="true">Сделки</button>
           <button data-view="submissions" aria-pressed="false">Заявки</button>
           <button data-view="notifications" aria-pressed="false">Telegram</button>
+          <button data-view="audit" aria-pressed="false">Сверка</button>
           <button data-view="events" aria-pressed="false">Журнал</button>
         </nav>
         <div id="result"></div>

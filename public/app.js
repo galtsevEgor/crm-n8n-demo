@@ -145,10 +145,72 @@ function renderReconcileBar(s) {
   return bar;
 }
 
+function renderAudit(s) {
+  const report = auditDelivery(s);
+  const panel = node('section', '', 'audit');
+  const header = node('div', '', 'audit-row');
+  header.append(pair('Расхождений · ' + report.exceptions.length, 'Сверяем по ID заявки, сделки и контакта.'));
+  const csv = node('button', 'Скачать CSV', 'mini-btn');
+  csv.disabled = !report.records.length;
+  csv.onclick = () => {
+    const file = new Blob([deliveryCsv(report)], {type: 'text/csv;charset=utf-8'});
+    const link = node('a');
+    link.href = URL.createObjectURL(file);
+    link.download = 'delivery-audit.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  header.append(csv);
+  panel.append(header);
+  if (!report.records.length) {
+    panel.append(emptyBox('Пока нет данных', 'Отправьте заявку с сайта или из Telegram.'));
+    return panel;
+  }
+  const table = node('table');
+  const head = table.createTHead().insertRow();
+  for (const label of ['Источник', 'Заявки', 'Сделки', 'Доставлено']) head.append(node('th', label));
+  const body = table.createTBody();
+  for (const item of report.sources) {
+    const row = body.insertRow();
+    const channelLabel = s.channels[item.channel]?.label || item.channel;
+    row.append(node('th', channelLabel + ' · ' + item.source));
+    for (const value of [item.received, item.saved, item.delivered]) row.insertCell().textContent = value;
+  }
+  panel.append(table);
+  if (!report.exceptions.length) panel.append(node('p', 'У каждой заявки одна сделка и одно связанное уведомление.'));
+  const labels = {
+    orphan: 'Нет исходной заявки', duplicate: 'Повторяющийся ID', mismatch: 'Ссылки на сделку или контакт расходятся',
+    missing_deal: 'Нет сделки', missing_alert: 'Сделка есть, нет уведомления',
+  };
+  for (const item of report.exceptions) {
+    const row = node('div', '', 'audit-row');
+    row.append(pair(item.id + ' · ' + labels[item.status], item.source || 'Источник неизвестен'));
+    if (item.retry) {
+      const alert = item.retry === 'retry-alert';
+      const online = alert ? s.telegramOnline : s.online;
+      const button = node('button', online ? (alert ? 'Дослать в Telegram' : 'Повторить в CRM')
+        : (alert ? 'Telegram выключен' : 'CRM выключена'), 'mini-btn');
+      button.disabled = !online || busy;
+      if (online) button.dataset.auditRetry = item.id;
+      button.onclick = () => update(item.retry, {id: item.id});
+      row.append(button);
+    } else {
+      row.append(node('span', item.status.startsWith('missing_') ? 'Идёт отправка' : 'Ручная проверка', 'sub'));
+    }
+    panel.append(row);
+  }
+  return panel;
+}
+
 function renderRows(s) {
   const result = $('result');
   result.replaceChildren();
   for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.view === view));
+
+  if (view === 'audit') {
+    result.append(renderAudit(s));
+    return;
+  }
 
   if (view === 'submissions') {
     result.append(renderReconcileBar(s));
@@ -270,7 +332,7 @@ function renderRows(s) {
 function controls() {
   for (const id of ['submit', 'power', 'tgPower', 'reset', 'cyclePhone']) $(id).disabled = busy || !current;
   for (const btn of channelButtons) btn.disabled = busy || !current;
-  for (const btn of document.querySelectorAll('[data-retry-alert]')) btn.disabled = busy || !current;
+  for (const btn of document.querySelectorAll('[data-retry-alert], [data-audit-retry]')) btn.disabled = busy || !current;
   if ($('autoretry')) $('autoretry').disabled = busy || !current;
   if ($('reconcile')) $('reconcile').disabled = busy || !current?.submissions.length;
   const lastSub = current?.submissions.at(-1);
@@ -279,6 +341,9 @@ function controls() {
 }
 
 function render(s, forceRows = false) {
+  const showRoute = typeof window.deliveryScene === 'function' && typeof auditDelivery === 'function';
+  $('route-canvas').hidden = $('track').parentElement.hidden = !showRoute;
+  if (showRoute) window.deliveryScene(s);
   if (!current) syncFormOptions(s);
   const pending = s.submissions.filter(item => item.status !== 'sent').length;
   const missingDeals = s.reconciliation.missingIds.length;
